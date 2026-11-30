@@ -35,6 +35,8 @@ Use environment variables for secrets, HTTPS behind a reverse proxy, and MongoDB
 
 Set `VITE_SITE_URL` to the public site origin (for example, `https://example.com`) when building the client so social sharing tags use an absolute image URL. It can be set in `client/.env.production` or in the build environment.
 
+To temporarily take the site offline, set `IS_MAINTAIN=true` in `server/.env` (or the server environment) and restart the server. Visitors will see a maintenance page and API requests will receive HTTP 503. Set it to `false` and restart to restore normal service. No client rebuild is needed.
+
 ### AWS Lightsail redeploy
 
 The repository includes `deploy.sh` for the usual steps after `git pull`: install the exact locked dependencies, build the client, and restart the application. Give it execute permission once, then run it after each pull:

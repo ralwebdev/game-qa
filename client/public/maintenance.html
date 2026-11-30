@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Under maintenance | Scope GT</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 50% 0%, #12283a, #070b14 60%); color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+      main { width: min(100%, 540px); padding: clamp(32px, 7vw, 56px); text-align: center; background: #0f182c; border: 1px solid #26364a; border-radius: 24px; box-shadow: 0 20px 60px #0005; }
+      .icon { display: block; width: 68px; height: 68px; margin: 0 auto 26px; }
+      .label { color: #34d399; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+      h1 { margin: 14px 0; font-size: clamp(1.8rem, 6vw, 2.5rem); letter-spacing: -0.04em; }
+      p { margin: 0; color: #aabbd0; line-height: 1.7; }
+      button { margin-top: 28px; padding: 12px 20px; border: 0; border-radius: 10px; background: #10b981; color: #06251c; font: inherit; font-weight: 700; cursor: pointer; }
+      button:hover { background: #34d399; }
+      button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg class="icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+        <defs><linearGradient id="logo-gradient" x2="1" y2="1"><stop stop-color="#10b981"/><stop offset="1" stop-color="#84cc16"/></linearGradient></defs>
+        <rect width="64" height="64" rx="18" fill="url(#logo-gradient)"/>
+        <g transform="translate(12 12) scale(1.667)" fill="none" stroke="#061019" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/>
+          <path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/>
+        </g>
+      </svg>
+      <div class="label">Scope GT</div>
+      <h1>We'll be back soon</h1>
+      <p>We're making a few improvements. The site is temporarily unavailable while we work. Thanks for your patience.</p>
+      <button type="button" onclick="window.location.href='/'">Try again</button>
+    </main>
+  </body>
+</html>

@@ -30,6 +30,9 @@ export const api = async (path, options = {}) => {
   }
 
   if (!response.ok) {
+    if (response.status === 503 && data?.maintenance) {
+      window.location.replace('/maintenance.html');
+    }
     const errorMsg = data?.message || (response.status === 401 ? 'Please sign in to continue' : 'Request failed');
     throw new Error(errorMsg);
   }
