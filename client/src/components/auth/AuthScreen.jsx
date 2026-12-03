@@ -18,14 +18,16 @@ function GoogleSignIn({ onAuth, onError, dividerBefore = false }) {
       if (!active || !clientId) return;
       const render = () => {
         if (!active || !button.current || !window.google?.accounts?.id) return;
-        window.google.accounts.id.initialize({ client_id: clientId, callback: async ({ credential }) => {
-          if (!active) return;
-          callbacks.current.onError('');
-          try {
-            const response = await post('/auth/google', { credential });
-            if (active) callbacks.current.onAuth(response.user);
-          } catch (err) { if (active) callbacks.current.onError(err.message || 'Google sign-in failed'); }
-        } });
+        window.google.accounts.id.initialize({
+          client_id: clientId, callback: async ({ credential }) => {
+            if (!active) return;
+            callbacks.current.onError('');
+            try {
+              const response = await post('/auth/google', { credential });
+              if (active) callbacks.current.onAuth(response.user);
+            } catch (err) { if (active) callbacks.current.onError(err.message || 'Google sign-in failed'); }
+          }
+        });
         window.google.accounts.id.renderButton(button.current, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: Math.min(button.current.clientWidth, 400) });
         setAvailable(true);
       };
@@ -80,14 +82,14 @@ export default function AuthScreen({ onAuth, onError }) {
       const endpoint = isAdminPath
         ? '/auth/admin/login'
         : mode === 'login'
-        ? '/auth/login'
-        : '/auth/register';
+          ? '/auth/login'
+          : '/auth/register';
 
       const payload = isAdminPath
         ? { email: form.email, password: form.password }
         : mode === 'login'
-        ? { email: form.email, password: form.password }
-        : form;
+          ? { email: form.email, password: form.password }
+          : form;
 
       const response = await post(endpoint, payload);
       onAuth(response.user);
@@ -123,8 +125,8 @@ export default function AuthScreen({ onAuth, onError }) {
           {isAdminPath
             ? 'Administrator Sign-In'
             : mode === 'login'
-            ? 'Sign in'
-            : 'Join Scope GT — it’s free'}
+              ? 'Sign in'
+              : 'Join Scope GT'}
         </h1>
         {isAdminPath && <p className="text-muted" style={{ fontSize: '0.9rem', marginBottom: 20 }}>Authorized access for curriculum administration, review queues, and academy analytics.</p>}
 
