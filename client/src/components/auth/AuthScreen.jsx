@@ -1,8 +1,53 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Gamepad2, Shield, Sparkles, CheckCircle2, Lock, ArrowRight } from 'lucide-react';
 import FormField from '../common/FormField';
-import { post } from '../../services/api';
+import { get, post } from '../../services/api';
 import { useLocation, useNavigate } from 'react-router-dom';
+
+function GoogleSignIn({ onAuth, onError }) {
+  const button = useRef(null);
+  const callbacks = useRef({ onAuth, onError });
+  callbacks.current = { onAuth, onError };
+  useEffect(() => {
+    let active = true;
+    let script;
+    let onLoad;
+    let onScriptError;
+    get('/auth/google/config').then(({ clientId }) => {
+      if (!active || !clientId) return;
+      const render = () => {
+        if (!active || !button.current || !window.google?.accounts?.id) return;
+        window.google.accounts.id.initialize({ client_id: clientId, callback: async ({ credential }) => {
+          if (!active) return;
+          callbacks.current.onError('');
+          try {
+            const response = await post('/auth/google', { credential });
+            if (active) callbacks.current.onAuth(response.user);
+          } catch (err) { if (active) callbacks.current.onError(err.message || 'Google sign-in failed'); }
+        } });
+        window.google.accounts.id.renderButton(button.current, { theme: 'outline', size: 'large', text: 'signin_with', width: 280 });
+      };
+      if (window.google?.accounts?.id) return render();
+      script = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+      if (!script) {
+        script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        document.head.appendChild(script);
+      }
+      onLoad = render;
+      onScriptError = () => { if (active) callbacks.current.onError('Google sign-in could not be loaded'); };
+      script.addEventListener('load', onLoad);
+      script.addEventListener('error', onScriptError);
+    }).catch(() => { if (active) callbacks.current.onError('Google sign-in configuration could not be loaded'); });
+    return () => {
+      active = false;
+      if (script && onLoad) script.removeEventListener('load', onLoad);
+      if (script && onScriptError) script.removeEventListener('error', onScriptError);
+    };
+  }, []);
+  return <div ref={button} className="google-sign-in" />;
+}
 
 export default function AuthScreen({ onAuth, onError }) {
   const location = useLocation();
@@ -162,6 +207,8 @@ export default function AuthScreen({ onAuth, onError }) {
             )}
           </button>
         </form>
+
+        {!isAdminPath && <GoogleSignIn onAuth={onAuth} onError={onError} />}
 
         <div className="flex items-center justify-between mt-4" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
           <button

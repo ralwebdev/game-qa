@@ -27,6 +27,8 @@ npm run dev
 
 Open http://localhost:5173 for learner sign-in and registration. Open http://localhost:5173/admin for administrator sign-in, using the admin email/password from `.env`.
 
+To enable learner Google sign-in, create a Google OAuth web client, add the frontend origin (for example `http://localhost:5173`) to its authorized JavaScript origins, and set `GOOGLE_CLIENT_ID` in `server/.env`. Restart the server. The client ID is public and is supplied to the browser by the server. New Google users get a learner account; existing password accounts are not automatically linked and should continue to use their existing sign-in method. Google sign-in is unavailable when the client ID is unset.
+
 Or after installing both subprojects, from repository root run `npm install` and `npm run dev`.
 
 ## Production

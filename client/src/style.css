@@ -987,6 +987,12 @@ select.form-control {
   border-radius: var(--radius-full);
 }
 
+.google-sign-in:not(:empty) {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
 .auth-mode-switch {
   display: flex;
   background: rgba(0, 0, 0, 0.25);

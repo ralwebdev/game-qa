@@ -4,9 +4,11 @@ import { User, Bug, TestCase, Feedback, Certificate } from './models.js';
 import { modules as courseModules, theory as courseTheory, completedIds } from './curriculum.js';
 import { createBugWorkbook } from './bug-export.js';
 import { certificateProgress } from './certificate-eligibility.js';
+import { OAuth2Client } from 'google-auth-library';
+const googleClient = new OAuth2Client();
 const isMaintenance = process.env.IS_MAINTAIN?.trim().toLowerCase() === 'true';
 if (!isMaintenance && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)) { console.error('Set JWT_SECRET to at least 32 characters'); process.exit(1) }
-const app = express(); app.disable('x-powered-by'); app.use(helmet({ contentSecurityPolicy: false })); app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173', credentials: true })); app.use(express.json({ limit: '1mb' })); app.use(cookieParser());
+const app = express(); app.disable('x-powered-by'); app.use(helmet({ contentSecurityPolicy: false, crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' } })); app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173', credentials: true })); app.use(express.json({ limit: '1mb' })); app.use(cookieParser());
 if (isMaintenance) {
   const maintenancePage = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/public/maintenance.html');
   app.use('/api', (req, res) => res.set('Cache-Control', 'no-store').status(503).json({ message: 'The site is undergoing maintenance. Please try again soon.', maintenance: true }));
@@ -24,8 +26,27 @@ const clean = (s, max = 5000) => String(s ?? '').trim().slice(0, max);
 function cleanDevices(items) { if (!Array.isArray(items) || !items.length || items.length > 20) return null; const devices = items.map(d => ({ platform: clean(d?.platform, 30), device: clean(d?.device, 200), os: clean(d?.os, 100), cpu: clean(d?.cpu, 200), gpu: clean(d?.gpu, 200), graphics: clean(d?.graphics, 100), result: clean(d?.result, 30) })); return devices.every(d => ['Android', 'PC', 'Other'].includes(d.platform) && d.device && d.os && (!d.result || ['Reproduced', 'Not reproduced', 'Not tested'].includes(d.result))) ? devices : null; }
 
 api.post('/auth/register', limiter, asyncHandler(async (req, res) => { let { name, email, password, learnerRole } = req.body; name = clean(name, 80); email = clean(email, 200).toLowerCase(); if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof password !== 'string' || password.length < 8 || password.length > 128) return res.status(400).json({ message: 'Valid name, email and password (8-128 characters) required' }); if (await User.exists({ email })) return res.status(409).json({ message: 'Email already registered' }); const u = await User.create({ name, email, passwordHash: await bcrypt.hash(password, 12), learnerRole: ['Student', 'Aspiring Tester', 'Working Professional'].includes(learnerRole) ? learnerRole : 'Student' }); setSession(res, u); res.status(201).json({ user: safeUser(u) }) }));
-api.post('/auth/login', limiter, asyncHandler(async (req, res) => { const u = await User.findOne({ email: clean(req.body.email, 200).toLowerCase() }).select('+passwordHash'); if (!u || u.disabled || !await bcrypt.compare(String(req.body.password || ''), u.passwordHash)) return res.status(401).json({ message: 'Invalid credentials' }); setSession(res, u); res.json({ user: safeUser(u) }) }));
-api.post('/auth/admin/login', limiter, asyncHandler(async (req, res) => { const u = await User.findOne({ email: clean(req.body.email, 200).toLowerCase(), role: 'admin' }).select('+passwordHash'); if (!u || u.disabled || !await bcrypt.compare(String(req.body.password || ''), u.passwordHash)) return res.status(401).json({ message: 'Invalid administrator credentials' }); setSession(res, u); res.json({ user: safeUser(u) }) }));
+api.post('/auth/login', limiter, asyncHandler(async (req, res) => { const u = await User.findOne({ email: clean(req.body.email, 200).toLowerCase() }).select('+passwordHash'); if (!u || u.disabled || !u.passwordHash || !await bcrypt.compare(String(req.body.password || ''), u.passwordHash)) return res.status(401).json({ message: 'Invalid credentials' }); setSession(res, u); res.json({ user: safeUser(u) }) }));
+api.post('/auth/admin/login', limiter, asyncHandler(async (req, res) => { const u = await User.findOne({ email: clean(req.body.email, 200).toLowerCase(), role: 'admin' }).select('+passwordHash'); if (!u || u.disabled || !u.passwordHash || !await bcrypt.compare(String(req.body.password || ''), u.passwordHash)) return res.status(401).json({ message: 'Invalid administrator credentials' }); setSession(res, u); res.json({ user: safeUser(u) }) }));
+api.get('/auth/google/config', (req, res) => res.json({ clientId: process.env.GOOGLE_CLIENT_ID?.trim() || null }));
+api.post('/auth/google', limiter, asyncHandler(async (req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  if (!clientId) return res.status(503).json({ message: 'Google sign-in is not configured' });
+  if (typeof req.body?.credential !== 'string' || !req.body.credential || req.body.credential.length > 16384) return res.status(400).json({ message: 'Google credential required' });
+  let payload;
+  try { payload = (await googleClient.verifyIdToken({ idToken: req.body.credential, audience: clientId })).getPayload() }
+  catch { return res.status(401).json({ message: 'Invalid Google credential' }) }
+  const email = clean(payload?.email, 200).toLowerCase();
+  if (!payload?.sub || payload.email_verified !== true || !email || email !== payload.email.trim().toLowerCase()) return res.status(401).json({ message: 'A verified Google email is required' });
+  let u = await User.findOne({ googleId: payload.sub });
+  if (!u) {
+    if (await User.exists({ email })) return res.status(409).json({ message: 'An account already exists with this email. Please use your existing sign-in method.' });
+    try { u = await User.create({ googleId: payload.sub, email, name: clean(payload.name, 80) || email }) }
+    catch (err) { if (err.code === 11000) return res.status(409).json({ message: 'Account already exists. Please try signing in again.' }); throw err }
+  }
+  if (u.disabled || u.role !== 'learner') return res.status(403).json({ message: 'Account disabled or unavailable' });
+  setSession(res, u); res.json({ user: safeUser(u) });
+}));
 api.post('/auth/logout', (req, res) => { res.clearCookie('gqa_session', { sameSite: 'lax', secure: process.env.NODE_ENV === 'production' }); res.json({ ok: true }) });
 api.get('/auth/me', auth, (req, res) => res.json({ user: safeUser(req.user) }));
 api.patch('/auth/me', auth, asyncHandler(async (req, res) => { if (req.body.name !== undefined) { const name = clean(req.body.name, 80); if (!name) return res.status(400).json({ message: 'Name required' }); req.user.name = name } if (['Student', 'Aspiring Tester', 'Working Professional'].includes(req.body.learnerRole)) req.user.learnerRole = req.body.learnerRole; if (req.body.devices !== undefined) { const devices = cleanDevices(req.body.devices); if (!devices) return res.status(400).json({ message: 'Each device needs a platform, model and OS version' }); req.user.devices = devices; req.user.device = devices[0].device; req.user.os = devices[0].os } if (req.body.device !== undefined || req.body.os !== undefined) { const device = clean(req.body.device, 200), os = clean(req.body.os, 100); if (!device || !os) return res.status(400).json({ message: 'Device model and Android version required' }); req.user.device = device; req.user.os = os } await req.user.save(); res.json({ user: safeUser(req.user) }) }));
