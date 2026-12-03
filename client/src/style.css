@@ -987,11 +987,18 @@ select.form-control {
   border-radius: var(--radius-full);
 }
 
+.auth-card-learner h1 { font-size: 1.9rem; margin-bottom: 8px; }
+.auth-return { text-align: center; margin: 24px 0 0; font-size: 0.9rem; }
+.auth-card-learner .form-control { min-height: 48px; }
+.auth-card-learner .btn.primary { border-radius: var(--radius-full); }
+
 .google-sign-in:not(:empty) {
   display: flex;
   justify-content: center;
-  margin-top: 16px;
 }
+
+.auth-divider { display: flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: 0.85rem; margin: 20px 0; }
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border-strong); }
 
 .auth-mode-switch {
   display: flex;

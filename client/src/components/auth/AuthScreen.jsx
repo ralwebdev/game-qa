@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Gamepad2, Shield, Sparkles, CheckCircle2, Lock, ArrowRight } from 'lucide-react';
+import { Gamepad2, Shield, Sparkles, ArrowRight } from 'lucide-react';
 import FormField from '../common/FormField';
 import { get, post } from '../../services/api';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-function GoogleSignIn({ onAuth, onError }) {
+function GoogleSignIn({ onAuth, onError, dividerBefore = false }) {
   const button = useRef(null);
+  const [available, setAvailable] = useState(false);
   const callbacks = useRef({ onAuth, onError });
   callbacks.current = { onAuth, onError };
   useEffect(() => {
@@ -25,7 +26,8 @@ function GoogleSignIn({ onAuth, onError }) {
             if (active) callbacks.current.onAuth(response.user);
           } catch (err) { if (active) callbacks.current.onError(err.message || 'Google sign-in failed'); }
         } });
-        window.google.accounts.id.renderButton(button.current, { theme: 'outline', size: 'large', text: 'signin_with', width: 280 });
+        window.google.accounts.id.renderButton(button.current, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: Math.min(button.current.clientWidth, 400) });
+        setAvailable(true);
       };
       if (window.google?.accounts?.id) return render();
       script = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
@@ -46,7 +48,8 @@ function GoogleSignIn({ onAuth, onError }) {
       if (script && onScriptError) script.removeEventListener('error', onScriptError);
     };
   }, []);
-  return <div ref={button} className="google-sign-in" />;
+  const divider = available && <div className="auth-divider"><span>or</span></div>;
+  return <>{dividerBefore && divider}<div ref={button} className="google-sign-in" />{!dividerBefore && divider}</>;
 }
 
 export default function AuthScreen({ onAuth, onError }) {
@@ -97,8 +100,8 @@ export default function AuthScreen({ onAuth, onError }) {
 
   return (
     <div className="auth-wrapper">
-      <div className="auth-card">
-        <div className="flex items-center justify-between mb-4">
+      <div className={`auth-card ${!isAdminPath ? 'auth-card-learner' : ''}`}>
+        {isAdminPath && <div className="flex items-center justify-between mb-4">
           <div className="brand" style={{ fontSize: '1.35rem' }}>
             <div className="brand-icon-wrapper">
               <Gamepad2 size={22} />
@@ -114,39 +117,18 @@ export default function AuthScreen({ onAuth, onError }) {
           ) : (
             <span className="badge badge-success">Learner Studio</span>
           )}
-        </div>
+        </div>}
 
-        <h1>
+        <h1 style={!isAdminPath ? { marginBottom: 24 } : undefined}>
           {isAdminPath
             ? 'Administrator Sign-In'
             : mode === 'login'
-            ? 'Learner Sign-In'
-            : 'Create Learner Account'}
+            ? 'Sign in'
+            : 'Join Scope GT — it’s free'}
         </h1>
-        <p className="text-muted" style={{ fontSize: '0.9rem', marginBottom: 20 }}>
-          {isAdminPath
-            ? 'Authorized access for curriculum administration, review queues, and academy analytics.'
-            : 'Master game QA fundamentals, defect reporting, and build a verified industry portfolio.'}
-        </p>
+        {isAdminPath && <p className="text-muted" style={{ fontSize: '0.9rem', marginBottom: 20 }}>Authorized access for curriculum administration, review queues, and academy analytics.</p>}
 
-        {!isAdminPath && (
-          <div className="auth-mode-switch">
-            <button
-              type="button"
-              className={`auth-mode-btn ${mode === 'login' ? 'active' : ''}`}
-              onClick={() => setMode('login')}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              className={`auth-mode-btn ${mode === 'register' ? 'active' : ''}`}
-              onClick={() => setMode('register')}
-            >
-              Create Account
-            </button>
-          </div>
-        )}
+        {!isAdminPath && !isRegistering && <GoogleSignIn onAuth={onAuth} onError={onError} />}
 
         <form onSubmit={handleSubmit}>
           {isRegistering && (
@@ -203,14 +185,24 @@ export default function AuthScreen({ onAuth, onError }) {
             ) : mode === 'login' ? (
               <>Sign In <ArrowRight size={18} /></>
             ) : (
-              <>Register Account <Sparkles size={18} /></>
+              <>Create Account <Sparkles size={18} /></>
             )}
           </button>
         </form>
 
-        {!isAdminPath && <GoogleSignIn onAuth={onAuth} onError={onError} />}
+        {isRegistering && <>
+          <GoogleSignIn onAuth={onAuth} onError={onError} dividerBefore />
+          <p className="auth-return">Already have an account?{' '}
+            <button type="button" className="btn-link" onClick={() => { setMode('login'); onError(''); }}>Sign in</button>
+          </p>
+        </>}
 
-        <div className="flex items-center justify-between mt-4" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
+        {!isAdminPath && !isRegistering && <p className="auth-return">
+          New to Scope GT?{' '}
+          <button type="button" className="btn-link" onClick={() => { setMode('register'); onError(''); }}>Join now</button>
+        </p>}
+
+        {isAdminPath && <div className="flex items-center justify-between mt-4" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}>
           <button
             type="button"
             className="btn-link"
@@ -223,20 +215,7 @@ export default function AuthScreen({ onAuth, onError }) {
             {isAdminPath ? 'Switch to Learner Sign-In' : 'Switch to Admin Portal'}
           </button>
 
-          {!isAdminPath && (
-            <button
-              type="button"
-              className="btn-link"
-              style={{ fontSize: '0.82rem' }}
-              onClick={() => {
-                setMode(mode === 'login' ? 'register' : 'login');
-                onError('');
-              }}
-            >
-              {mode === 'login' ? 'New here? Register' : 'Already registered?'}
-            </button>
-          )}
-        </div>
+        </div>}
       </div>
     </div>
   );
